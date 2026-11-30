@@ -193,9 +193,18 @@ mouse_warping container
 
 ### Window rules
 # qs-float: $mod+Shift+Return; qs-task: launcher-spawned terminal tasks (install, remove, update)
+# `tiling`: true as the window maps, false once it floats. A reload makes every rule new to the
+# windows already open; without it the next title change would run this one again on a terminal
+# sized or moved by hand
 # `border pixel`: kitty negotiates CSD, which sway honours for floating windows (no border)
-# No `resize set`: kitty picks a whole-cell size itself (kitty.conf initial_window_width/height)
-for_window [app_id="^qs-(float|task)$"] floating enable, border pixel 1
+# `resize set`: ppt of the workspace the window opens on, so the size follows the output
+# `exec swaymsg`: the resize once more, after the commit that maps the window. On that commit
+# sway takes the client's own size back, and the 75 % is lost for a window that maps out of
+# sight or while another client still owes sway a resize (README, Desktop shell). The mark
+# names the window; `move position center` because one that kept kitty's size sits off-centre
+for_window [app_id="^qs-(float|task)$" tiling] floating enable, border pixel 1, \
+    resize set 75 ppt 75 ppt, mark --add _qs_new, exec swaymsg -q \
+    '[con_mark="^_qs_new$"] resize set 75 ppt 75 ppt, move position center, unmark _qs_new'
 # qs-screensaver: cmatrix in kitty, one per output (bin/qs-screensaver). Floating
 # first: a new window is tiled next to the focused one before for_window runs, and
 # fullscreen keeps that split, so the window underneath sat at half width until
