@@ -48,6 +48,7 @@ vim.filetype.add({
   extension = {
     gotmpl = "gotmpl",
     tmpl = "gotmpl",
+    justfile = "just", -- <name>.justfile; plain justfile and *.just are built in
   },
   filename = {
     ["Containerfile"] = "dockerfile",
