@@ -57,15 +57,13 @@ export FZF_DEFAULT_OPTS="\
 # Prompt (pure zsh, no external deps)
 [[ -f ${ZDOTDIR}/.zprompt ]] && source ${ZDOTDIR}/.zprompt
 
-# Shell integrations (eager: keybinds, cd) and completions, cached by
-# evalcache. Each _evalcache call forks md5sum, about 14 ms here, so the
-# completions load after the first prompt (zsh-defer comes with the plugins).
+# Shell integrations (eager: keybinds, cd), cached by evalcache. uvx is the
+# one completion pacman does not ship (uv, jj, podman and just autoload from
+# site-functions); nothing needs it before the first prompt, so it loads
+# after that (zsh-defer comes with the plugins).
 _evalcache fzf --zsh
 _evalcache zoxide init --cmd=cd zsh
-zsh-defer _evalcache uv generate-shell-completion zsh
 zsh-defer _evalcache uvx --generate-shell-completion zsh
-zsh-defer _evalcache jj util completion zsh
-zsh-defer _evalcache podman completion zsh
 
 # Load customizations
 [[ -f ${ZDOTDIR}/.zcustom ]] && source ${ZDOTDIR}/.zcustom
