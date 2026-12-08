@@ -64,55 +64,55 @@ vim.filetype.add({
 -- Server configs
 -----------------------------------------------------------
 
+-- Python: ty = types and IDE features, ruff = lint (formatting: conform via ruff CLI).
+-- A project's own ty / ruff comes before the one on PATH (util.py_tool).
+
+-- Neovim checks only a table cmd for a missing binary: without this guard every
+-- Python buffer would report an error until Mason has installed the tool
+local function py_root(tool, markers)
+  return function(bufnr, on_dir)
+    local root = vim.fs.root(bufnr, markers)
+    if vim.fn.executable(util.py_tool(root, tool)) == 1 then
+      on_dir(root)
+    end
+  end
+end
+
 -- Python: type checking, IDE intelligence
-vim.lsp.config["basedpyright"] = {
-  cmd = { "basedpyright-langserver", "--stdio" },
-  filetypes = { "python" },
-  root_markers = { "pyproject.toml", "pyrightconfig.json", "setup.py", "setup.cfg", ".git" },
-  settings = {
-    basedpyright = {
-      analysis = {
-        typeCheckingMode = "standard",
-        autoImportCompletions = true,
-        diagnosticMode = "openFilesOnly",
-        disableOrganizeImports = true, -- ruff handles imports
-        inlayHints = {
-          variableTypes = true,
-          callArgumentNames = "all",
-          functionReturnTypes = true,
-          genericTypes = true,
-        },
-      },
-    },
-  },
-  before_init = function(_, config)
-    -- Auto-detect .venv python path by walking up from buffer dir
-    local bufname = vim.api.nvim_buf_get_name(0)
-    local search_from = bufname ~= "" and vim.fs.dirname(bufname) or config.root_dir
-    if not search_from then
-      return
-    end
-    local venv_root = vim.fs.root(search_from, ".venv")
-    if not venv_root then
-      return
-    end
-    local venv_python = venv_root .. "/.venv/bin/python"
-    if vim.uv.fs_stat(venv_python) then
-      config.settings = config.settings or {}
-      config.settings.python = config.settings.python or {}
-      config.settings.python.pythonPath = venv_python
-    end
+vim.lsp.config["ty"] = {
+  cmd = function(dispatchers, config)
+    local env = util.py_env(config.root_dir)
+    -- ty only looks for .venv in its own project root, which can lie below the
+    -- environment (uv workspace member). It rejects a VIRTUAL_ENV without pyvenv.cfg
+    local spawn_env = env and vim.uv.fs_stat(env .. "/pyvenv.cfg") and { VIRTUAL_ENV = env } or nil
+    return vim.lsp.rpc.start({ util.py_tool(config.root_dir, "ty"), "server" }, dispatchers, { env = spawn_env })
   end,
+  filetypes = { "python" },
+  root_dir = py_root("ty", { "ty.toml", "pyproject.toml", "setup.py", "setup.cfg", ".git" }),
+  -- Project files and script headers can tell ty to run uv. Untrusted: no external commands
+  init_options = { untrustedWorkspace = true },
 }
 
 -- Python: linting (formatting handled by conform via ruff CLI)
 vim.lsp.config["ruff"] = {
-  cmd = { "ruff", "server" },
+  cmd = function(dispatchers, config)
+    return vim.lsp.rpc.start({ util.py_tool(config.root_dir, "ruff"), "server" }, dispatchers)
+  end,
   filetypes = { "python" },
-  root_markers = { "pyproject.toml", "ruff.toml", ".ruff.toml", ".git" },
-  on_attach = function(client)
-    client.server_capabilities.documentFormattingProvider = false
-    client.server_capabilities.documentRangeFormattingProvider = false
+  root_dir = py_root("ruff", util.ruff_root_markers),
+  init_options = { settings = { showSyntaxErrors = false } }, -- ty reports them
+  capabilities = {
+    textDocument = {
+      -- ruff registers formatting dynamically: opt out, or the strip below is undone
+      formatting = { dynamicRegistration = false },
+      rangeFormatting = { dynamicRegistration = false },
+    },
+  },
+  on_init = function(client)
+    local caps = client.server_capabilities
+    caps.documentFormattingProvider = false
+    caps.documentRangeFormattingProvider = false
+    caps.hoverProvider = false
   end,
 }
 
@@ -341,7 +341,7 @@ vim.lsp.config["typos_lsp"] = {
 -- Enable all configured servers
 -----------------------------------------------------------
 vim.lsp.enable({
-  "basedpyright",
+  "ty",
   "ruff",
   "lua_ls",
   "tsgo",
@@ -371,9 +371,8 @@ vim.api.nvim_create_autocmd("LspAttach", {
       return
     end
 
-    -- Separation of concerns: ruff = lint/format only, basedpyright = everything else
+    -- Separation of concerns: ruff = lint only, ty = everything else
     if client.name == "ruff" then
-      client.server_capabilities.hoverProvider = false
       return
     end
 

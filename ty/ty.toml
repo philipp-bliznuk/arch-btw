@@ -1,0 +1,3 @@
+# User-level defaults: merged under a project's ty.toml / [tool.ty] key by key
+[rules]
+possibly-unresolved-reference = "warn"

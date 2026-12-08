@@ -5,6 +5,11 @@ local pack = require("config.pack")
 local util = require("util")
 
 pack.add("https://github.com/stevearc/conform.nvim", function()
+  -- Same ruff as the language server: the project's own before the one on PATH
+  local function ruff(_, ctx)
+    return util.py_tool(vim.fs.root(ctx.buf, util.ruff_root_markers), "ruff")
+  end
+
   require("conform").setup({
     formatters_by_ft = {
       python = { "ruff_organize_imports", "ruff_fix", "ruff_format" },
@@ -26,6 +31,11 @@ pack.add("https://github.com/stevearc/conform.nvim", function()
       bash = { "shfmt" },
       markdown = { "prettierd" },
       ["_"] = { "trim_whitespace" }, -- catch-all for unspecified filetypes
+    },
+    formatters = {
+      ruff_organize_imports = { command = ruff },
+      ruff_fix = { command = ruff },
+      ruff_format = { command = ruff },
     },
     default_format_opts = {
       lsp_format = "fallback",

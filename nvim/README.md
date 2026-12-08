@@ -19,7 +19,7 @@ Core principles:
 
 ## Features
 
-- **16 LSP servers** - Python (basedpyright + ruff), TypeScript (tsgo), Go (gopls), Lua, JSON, YAML, HTML, CSS, TOML, SQL, Docker, Bash, QML (qmlls), plus grammar/spell checking (harper-ls, typos-lsp)
+- **16 LSP servers** - Python (ty + ruff), TypeScript (tsgo), Go (gopls), Lua, JSON, YAML, HTML, CSS, TOML, SQL, Docker, Bash, QML (qmlls), plus grammar/spell checking (harper-ls, typos-lsp)
 - **Format on save** - ruff (Python), prettierd (JS/TS/HTML/CSS/JSON/YAML/Markdown), stylua (Lua), goimports + gofmt (Go), shfmt (Shell), pgformatter (SQL)
 - **Completion** - blink.cmp 1.x (latest release tag: its prebuilt Rust matcher only downloads on a tag) with LSP, buffer, path, snippets, and cmdline sources. Rust fuzzy matcher, ghost text, signature help
 - **Fuzzy picker** - fzf-lua for files, grep, symbols, commands, keymaps, git, code actions, spell suggestions. Inherits system `FZF_DEFAULT_OPTS`
@@ -74,8 +74,8 @@ Core principles:
 
 | Server       | Languages      | Notes                                                                     |
 | ------------ | -------------- | ------------------------------------------------------------------------- |
-| basedpyright | Python         | Type checking, auto-import, inlay hints, venv detection via `vim.fs.root` |
-| ruff         | Python         | Linting + formatting (hover disabled, defers to basedpyright)             |
+| ty           | Python         | Type checking, auto-import, inlay hints, venv detection via `vim.fs.root` |
+| ruff         | Python         | Linting (hover disabled, defers to ty; formatting via conform)            |
 | lua_ls       | Lua            | Neovim runtime libs, LuaJIT, inlay hints                                  |
 | tsgo         | JS/TS/JSX/TSX  | Microsoft's Go-based TS server, lockfile-first root detection             |
 | gopls        | Go             | Analyses, staticcheck, gofumpt, inlay hints                               |
@@ -90,6 +90,8 @@ Core principles:
 | qmlls        | QML            | Quickshell config: root exposed as `qs` import path, reads `.qmllint.ini` |
 | harper_ls    | All code files | Grammar + spell checking in comments/strings                              |
 | typos_lsp    | All files      | Common misspelling detection in identifiers                               |
+
+Python tools are looked up per project: `ty` and `ruff` come from the nearest `.venv` at or above the project root, else from the activated `$VIRTUAL_ENV`, else from PATH (Mason). conform formats with the same `ruff`. User-level defaults: [`ruff/ruff.toml`](../ruff/ruff.toml), [`ty/ty.toml`](../ty/ty.toml).
 
 ## Keymaps
 
@@ -240,4 +242,4 @@ First launch installs all plugins (vim.pack) and tools (Mason) automatically. No
 | Bare startup (no file)               | **95ms**                                        |
 | Python file (LSP + treesitter ready) | **~140ms** input-ready, ~380ms full diagnostics |
 
-Measured with `nvim --startuptime`. The ~240ms async tail is LSP server analysis (basedpyright type graph, ruff linting) - doesn't block input.
+Measured with `nvim --startuptime`. The ~240ms async tail is LSP server analysis (ty type checking, ruff linting) - doesn't block input.

@@ -1053,7 +1053,7 @@ link() {
 
 step_dotfiles() {
 	local pkg
-	for pkg in bat fastfetch git kitty nvim qt6ct quickshell ruff sway tmux wallpapers xdg-desktop-portal yay yazi zsh; do
+	for pkg in bat fastfetch git kitty nvim qt6ct quickshell ruff sway tmux ty wallpapers xdg-desktop-portal yay yazi zsh; do
 		link "$DOTFILES/$pkg" "$XDG_CONFIG_HOME/$pkg"
 	done
 	link "$DOTFILES/gtk" "$XDG_CONFIG_HOME/gtk-3.0" # same gtk.css + settings.ini for GTK 3 and 4
