@@ -19,7 +19,7 @@ Core principles:
 
 ## Features
 
-- **16 LSP servers** - Python (ty + ruff), TypeScript (tsgo), Go (gopls), Lua, JSON, YAML, HTML, CSS, TOML, SQL, Docker, Bash, QML (qmlls), plus grammar/spell checking (harper-ls, typos-lsp)
+- **16 LSP servers** - Python (ty + ruff), TypeScript (tsc), Go (gopls), Lua, JSON, YAML, HTML, CSS, TOML, SQL, Docker, Bash, QML (qmlls), plus grammar/spell checking (harper-ls, typos-lsp)
 - **Format on save** - ruff (Python), prettierd (JS/TS/HTML/CSS/JSON/YAML/Markdown), stylua (Lua), goimports + gofmt (Go), shfmt (Shell), pgformatter (SQL)
 - **Completion** - blink.cmp 1.x (latest release tag: its prebuilt Rust matcher only downloads on a tag) with LSP, buffer, path, snippets, and cmdline sources. Rust fuzzy matcher, ghost text, signature help
 - **Fuzzy picker** - fzf-lua for files, grep, symbols, commands, keymaps, git, code actions, spell suggestions. Inherits system `FZF_DEFAULT_OPTS`
@@ -77,7 +77,7 @@ Core principles:
 | ty           | Python         | Type checking, auto-import, inlay hints, venv detection via `vim.fs.root` |
 | ruff         | Python         | Linting (hover disabled, defers to ty; formatting via conform)            |
 | lua_ls       | Lua            | Neovim runtime libs, LuaJIT, inlay hints                                  |
-| tsgo         | JS/TS/JSX/TSX  | Microsoft's Go-based TS server, lockfile-first root detection             |
+| tsc          | JS/TS/JSX/TSX  | TypeScript 7 native server (`tsc --lsp`), lockfile-first root detection   |
 | gopls        | Go             | Analyses, staticcheck, gofumpt, inlay hints                               |
 | jsonls       | JSON/JSONC     | Schema validation                                                         |
 | yamlls       | YAML           | Kubernetes/docker-compose schema support                                  |

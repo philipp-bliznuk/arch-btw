@@ -12,7 +12,7 @@ pack.add("https://github.com/mason-org/mason.nvim", function()
     "ty",
     "ruff",
     "lua-language-server",
-    "tsgo",
+    "tsc",
     "gopls",
     "json-lsp",
     "yaml-language-server",

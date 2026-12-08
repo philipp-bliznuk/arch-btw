@@ -138,10 +138,10 @@ vim.lsp.config["lua_ls"] = {
   end,
 }
 
--- TypeScript / JavaScript (tsgo: Microsoft's Go-based TS server, faster than ts_ls)
+-- TypeScript / JavaScript (tsc --lsp: the language server built into TypeScript 7+)
 -- Formatting handled by conform via prettierd
-vim.lsp.config["tsgo"] = {
-  cmd = { "tsgo", "--lsp", "--stdio" },
+vim.lsp.config["tsc"] = {
+  cmd = { "tsc", "--lsp", "--stdio" },
   filetypes = {
     "javascript",
     "javascriptreact",
@@ -344,7 +344,7 @@ vim.lsp.enable({
   "ty",
   "ruff",
   "lua_ls",
-  "tsgo",
+  "tsc",
   "gopls",
   "jsonls",
   "yamlls",
