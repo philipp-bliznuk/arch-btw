@@ -10,7 +10,7 @@ Singleton {
 
     readonly property var defaults: ({
             batteryPercent: true,
-            powerSaverOnBattery: true,
+            autoProfile: true,
             weatherUnit: "metric",
             weatherRefreshMinutes: 15,
             nightLightAuto: true,

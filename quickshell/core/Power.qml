@@ -7,8 +7,8 @@ import Quickshell.Services.UPower
 // Battery state shared by every panel copy: plugged/charging from sysfs
 // (AC/online, BAT*/status) re-read on udev power_supply events, UPower for %,
 // time estimates and presence, power profiles, charge limit (bin/qs-battery),
-// low-battery toasts and the automatic power-saver profile. One udev listener
-// and one toast regardless of how many outputs show a battery segment.
+// low-battery toasts and the automatic power profile. One udev listener and
+// one toast regardless of how many outputs show a battery segment.
 Singleton {
     id: root
 
@@ -37,13 +37,29 @@ Singleton {
     readonly property var profiles: profilesAvailable ? [PowerProfile.PowerSaver, PowerProfile.Balanced].concat(PowerProfiles.hasPerformanceProfile ? [PowerProfile.Performance] : []) : []
     // Charge limit as reported by qs-battery status: {supported, enabled, start, end}.
     property var limit: ({ supported: false })
+    // Automatic profile (autoProfile): performance plugged in (balanced if ppd
+    // has none), balanced on battery, power saver from `lowAt` down. `low`
+    // latches on the toast ladder, so a transient gauge reading never lifts it;
+    // plugging in clears it, as does reading 10 points above `lowAt` again
+    // (charged while suspended: the plug never reached udev).
+    readonly property int lowAt: 20
+    readonly property bool low: onBattery && persist.lastWarned <= lowAt
+    readonly property int wanted: onBattery ? (low ? PowerProfile.PowerSaver : PowerProfile.Balanced) : (PowerProfiles.hasPerformanceProfile ? PowerProfile.Performance : PowerProfile.Balanced)
+    property bool restored: false
 
     // Survives config reloads: the plain property would reset to 100 and
-    // re-toast the same level on the next percentage change.
+    // re-toast the same level on the next percentage change. Change handlers
+    // already fire while this object is built, before the saved value is back,
+    // so the ladder waits for `loaded` (which also fires on a fresh start).
+    // Keep it the first child: reload pairs a Singleton's children by position.
     PersistentProperties {
         id: persist
         reloadableId: "power"
         property int lastWarned: 100
+        onLoaded: {
+            root.restored = true;
+            root.ladder();
+        }
     }
 
     function fmt(seconds) {
@@ -153,14 +169,24 @@ Singleton {
         ignoreUnknownSignals: true
         function onStateChanged() {
             root.poll();
+            root.ladder();
         }
     }
 
-    // Auto profile: power-saver when unplugged, balanced when plugged in.
+    function applyWanted() {
+        if (profilesAvailable && Settings.get("autoProfile") && PowerProfiles.profile !== wanted)
+            PowerProfiles.profile = wanted;
+    }
+
+    // Written when the wanted profile changes, so a popup pick holds until the
+    // next transition (plug, unplug, low battery, shell reload). Plug events
+    // apply explicitly too: without a performance profile `wanted` stays
+    // balanced across them and would not fire.
+    onWantedChanged: applyWanted()
+    onProfilesAvailableChanged: applyWanted()
     onOnBatteryChanged: {
-        if (!Settings.get("powerSaverOnBattery"))
-            return;
-        PowerProfiles.profile = onBattery ? PowerProfile.PowerSaver : PowerProfile.Balanced;
+        ladder();
+        applyWanted();
     }
 
     Process {
@@ -188,20 +214,34 @@ Singleton {
         }
     }
 
-    onPctChanged: {
+    onPctChanged: ladder()
+    // UPower fills device properties one at a time; Type (hence `present`)
+    // lands last, after the % and state changes that already ran the ladder.
+    onPresentChanged: ladder()
+
+    // Low-battery ladder, one toast per level per discharge: lowAt (latches
+    // `low`, so power saver follows), 5 % critical. Plugging in re-arms it, as
+    // does a reading 10 points above lowAt (charged while suspended).
+    function ladder() {
+        if (!restored)
+            return;
         if (!onBattery) {
             persist.lastWarned = 100;
             return;
         }
-        // UPower emits transient ~0-1 % readings at startup/resume; never warn on those.
+        // UPower emits transient ~0-1 % readings at startup/resume; never act on those.
         if (!present || dev.state !== UPowerDeviceState.Discharging || pct <= 1)
             return;
-        for (const level of [5, 15]) {
-            if (pct <= level && persist.lastWarned > level) {
-                persist.lastWarned = level;
-                Commands.run({ argv: [Util.bin("qs-notify"), "-u", level <= 5 ? "critical" : "normal", "-i", "battery-caution", "Battery " + pct + "%", remaining ? remaining.replace(" left", " remaining") : ""] });
-                return;
-            }
+        if (pct >= lowAt + 10) {
+            persist.lastWarned = 100;
+            return;
         }
+        const level = [5, lowAt].find(l => pct <= l && persist.lastWarned > l);
+        if (level === undefined)
+            return;
+        const saver = persist.lastWarned > lowAt && profilesAvailable && Settings.get("autoProfile");
+        persist.lastWarned = level;
+        const body = [saver ? "Power saver on" : "", remaining ? remaining.replace(" left", " remaining") : ""].filter(Boolean).join(" · ");
+        Commands.run({ argv: [Util.bin("qs-notify"), "-u", level <= 5 ? "critical" : "normal", "-i", "battery-caution", "Battery " + pct + "%", body] });
     }
 }
